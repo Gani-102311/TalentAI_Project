@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}Upload Resume{% endblock %}
+
+{% block extra_head %}
+<style>
+  .upload-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+  .dropzone {
+    border: 2px dashed rgba(99, 102, 241, 0.45);
+    border-radius: 16px;
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+    background: rgba(15, 23, 42, 0.55);
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .dropzone.dragover {
+    border-color: var(--accent);
+    background: rgba(16, 185, 129, 0.08);
+    transform: scale(1.01);
+  }
+  .stage-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .stage-item {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.8rem 0.95rem;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.65);
+    border: 1px solid var(--border);
+    transition: all 0.25s ease;
+  }
+  .stage-item.active {
+    border-color: var(--primary);
+    background: rgba(99, 102, 241, 0.14);
+  }
+  .stage-item.done {
+    border-color: rgba(16, 185, 129, 0.45);
+    background: rgba(16, 185, 129, 0.1);
+  }
+  .stage-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+  .stage-item.done .stage-num {
+    background: var(--accent);
+    color: #fff;
+  }
+  @media (max-width: 900px) {
+    .upload-grid { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:1.5rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+  <div>
+    <h1 style="font-size:1.65rem; font-weight:800;">Upload Candidate Resume</h1>
+    <p style="color:var(--muted); font-size:0.9rem;">Supports PDF (PyPDF2), DOCX (python-docx), and Plain Text (.txt) up to 10 MB.</p>
+  </div>
+  <button type="button" class="btn btn-outline btn-sm" onclick="downloadSampleResume()">Download Sample .TXT Resume</button>
+</div>
+
+<div class="upload-grid">
+  <div class="card">
+    <form id="uploadForm" method="POST" action="{{ url_for('upload_resume') }}" enctype="multipart/form-data">
+      <div class="dropzone" id="dropzone" onclick="document.getElementById('resumeInput').click()">
+        <div style="font-size:2.1rem; margin-bottom:0.5rem;">&#128196;</div>
+        <h3 style="font-size:1.1rem; margin-bottom:0.35rem;">Drop your resume here or click to browse</h3>
+        <p style="color:var(--muted); font-size:0.85rem; margin-bottom:0.85rem;">Accepted formats: .PDF, .DOCX, .TXT</p>
+        <div id="selectedFileName" style="font-weight:600; color:#a5b4fc; font-size:0.9rem;">No file selected</div>
+        <input type="file" id="resumeInput" name="resume" accept=".pdf,.docx,.txt" style="display:none;" required />
+      </div>
+
+      <div id="uploadError" class="flash flash-error" style="display:none; margin-top:1rem;"></div>
+
+      <div style="display:flex; gap:0.75rem; margin-top:1.2rem; align-items:center;">
+        <button type="submit" id="submitBtn" class="btn btn-primary" style="flex:1;">Run Event-Driven Extraction Pipeline</button>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-outline">Cancel</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3 style="font-size:1.05rem; margin-bottom:0.9rem;">Real-Time Pipeline Stages</h3>
+    <div class="stage-list" id="stageList">
+      <div class="stage-item" data-stage="0">
+        <span class="stage-num">1</span>
+        <div>
+          <strong style="font-size:0.88rem; display:block;">RESUME_UPLOADED</strong>
+          <span style="font-size:0.78rem; color:var(--muted);">Validate format &amp; assign unique candidate_id</span>
+        </div>
+      </div>
+      <div class="stage-item" data-stage="1">
+        <span class="stage-num">2</span>
+        <div>
+          <strong style="font-size:0.88rem; display:block;">TEXT_EXTRACTED</strong>
+          <span style="font-size:0.78rem; color:var(--muted);">PyPDF2 / python-docx / UTF-8 text extraction</span>
+        </div>
+      </div>
+      <div class="stage-item" data-stage="2">
+        <span class="stage-num">3</span>
+        <div>
+          <strong style="font-size:0.88rem; display:block;">NLP_PARSED</strong>
+          <span style="font-size:0.78rem; color:var(--muted);">Regex extraction of Name, Email, Phone &amp; 24 skills</span>
+        </div>
+      </div>
+      <div class="stage-item" data-stage="3">
+        <span class="stage-num">4</span>
+        <div>
+          <strong style="font-size:0.88rem; display:block;">CANDIDATE_SCORED</strong>
+          <span style="font-size:0.78rem; color:var(--muted);">Impact, Brevity, Style &amp; Soft Skills evaluation</span>
+        </div>
+      </div>
+      <div class="stage-item" data-stage="4">
+        <span class="stage-num">5</span>
+        <div>
+          <strong style="font-size:0.88rem; display:block;">RECORD_PERSISTED</strong>
+          <span style="font-size:0.78rem; color:var(--muted);">Write structured record to DynamoDB</span>
+        </div>
+      </div>
+      <div class="stage-item" data-stage="5">
+        <span class="stage-num">6</span>
+        <div>
+          <strong style="font-size:0.88rem; display:block;">SNS_NOTIFICATION_SENT</strong>
+          <span style="font-size:0.78rem; color:var(--muted);">Publish alert via Amazon SNS &amp; log audit trail</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('resumeInput');
+  const selectedFileName = document.getElementById('selectedFileName');
+  const uploadForm = document.getElementById('uploadForm');
+  const submitBtn = document.getElementById('submitBtn');
+  const uploadError = document.getElementById('uploadError');
+  const stageItems = document.querySelectorAll('.stage-item');
+
+  function updateFileLabel(file) {
+    if (file) {
+      selectedFileName.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+    }
+  }
+
+  fileInput.addEventListener('change', () => updateFileLabel(fileInput.files[0]));
+
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('dragover');
+  });
+
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files.length) {
+      fileInput.files = e.dataTransfer.files;
+      updateFileLabel(fileInput.files[0]);
+    }
+  });
+
+  uploadForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    uploadError.style.display = 'none';
+
+    if (!fileInput.files.length) {
+      uploadError.textContent = 'Please select a PDF, DOCX, or TXT file first.';
+      uploadError.style.display = 'flex';
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Processing Pipeline...';
+
+    let stepIdx = 0;
+    const timer = setInterval(() => {
+      if (stepIdx < stageItems.length) {
+        if (stepIdx > 0) stageItems[stepIdx - 1].classList.replace('active', 'done');
+        stageItems[stepIdx].classList.add('active');
+        stepIdx++;
+      }
+    }, 180);
+
+    try {
+      const formData = new FormData(uploadForm);
+      const response = await fetch(uploadForm.action, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        body: formData
+      });
+      const data = await response.json();
+      clearInterval(timer);
+
+      if (!response.ok) {
+        stageItems.forEach(item => item.classList.remove('active', 'done'));
+        uploadError.textContent = data.error || 'Upload failed.';
+        uploadError.style.display = 'flex';
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Run Event-Driven Extraction Pipeline';
+        return;
+      }
+
+      stageItems.forEach(item => {
+        item.classList.remove('active');
+        item.classList.add('done');
+      });
+      setTimeout(() => {
+        window.location.href = data.redirect_url;
+      }, 450);
+    } catch (err) {
+      clearInterval(timer);
+      uploadError.textContent = 'Network error while running the extraction pipeline.';
+      uploadError.style.display = 'flex';
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Run Event-Driven Extraction Pipeline';
+    }
+  });
+
+  function downloadSampleResume() {
+    const sample = `Aarav Sharma
+aarav.sharma@cloudmail.com | +1 (415) 890-3344 | San Francisco, CA
+
+SUMMARY
+Cloud & Backend Engineer with 4+ years of experience building event-driven microservices on AWS. Strong leadership, cross-functional collaboration, problem-solving, and mentoring skills.
+
+EXPERIENCE
+Senior Software Engineer | Nimbus Tech (2022 - Present)
+- Architected an event-driven Python and Flask extraction pipeline deployed on AWS EC2, reducing resume screening latency by 68%.
+- Built REST API services backed by Amazon DynamoDB and SQL databases, serving 25,000+ daily requests with 99.9% uptime.
+- Automated CI/CD deployments using Docker, Kubernetes, Git, and Terraform, cutting release times by 45%.
+- Collaborated with product stakeholders in Agile sprints and mentored 3 junior engineers.
+
+Software Developer | DataPulse Labs (2020 - 2022)
+- Developed React, TypeScript, HTML, and CSS dashboards integrated with Node.js and Django APIs.
+- Implemented Machine Learning and Data Analysis workflows in Python, improving candidate ranking accuracy by 32%.
+
+TECHNICAL SKILLS
+Python, JavaScript, TypeScript, SQL, NoSQL, HTML, CSS, React, Node.js, Flask, Django, AWS, Docker, Kubernetes, Git, Linux, CI/CD, Machine Learning, Data Analysis, REST API, DynamoDB, Terraform
+
+EDUCATION
+B.S. in Computer Science — University of California
+`;
+    const blob = new Blob([sample], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sample_resume_aarav_sharma.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}{{ candidate.candidate_name }} - Candidate Profile{% endblock %}
+
+{% block extra_head %}
+<style>
+  .detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+  .detail-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 1.35rem;
+    align-items: start;
+  }
+  .score-ring-box {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1.1rem;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid var(--border);
+    margin-bottom: 1.25rem;
+  }
+  .score-big {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 1.65rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(16, 185, 129, 0.25));
+    border: 3px solid var(--accent);
+    flex-shrink: 0;
+  }
+  .dim-card {
+    margin-bottom: 0.9rem;
+  }
+  .dim-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.88rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+  }
+  .dim-track {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--bg-soft);
+    overflow: hidden;
+  }
+  .dim-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.6s ease;
+  }
+  .vocab-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.42rem;
+  }
+  .vocab-pill {
+    font-size: 0.78rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    background: rgba(15, 23, 42, 0.55);
+  }
+  .vocab-pill.matched {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.42);
+    color: #6ee7b7;
+    font-weight: 600;
+  }
+  .raw-preview {
+    background: #090e1a;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 0.8rem;
+    color: #cbd5e1;
+    white-space: pre-wrap;
+    max-height: 360px;
+    overflow-y: auto;
+  }
+  @media (max-width: 920px) {
+    .detail-grid { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="detail-header">
+  <div>
+    <div style="margin-bottom:0.45rem;">
+      <a href="{{ url_for('dashboard') }}" style="color:#a5b4fc; font-size:0.86rem;">&larr; Back to Dashboard</a>
+    </div>
+    <h1 style="font-size:1.75rem; font-weight:800;">{{ candidate.candidate_name }}</h1>
+    <p style="color:var(--muted); font-size:0.9rem;">
+      Email: <strong style="color:#e2e8f0;">{{ candidate.candidate_email }}</strong> &bull;
+      Phone: <strong style="color:#e2e8f0;">{{ candidate.candidate_phone }}</strong> &bull;
+      File: <strong style="color:#e2e8f0;">{{ candidate.filename }}</strong> ({{ candidate.file_type }})
+    </p>
+  </div>
+  <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+    <span class="badge">{{ candidate.candidate_id }}</span>
+    <span class="badge badge-green">Processed in {{ candidate.processing_ms }} ms</span>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <div style="display:flex; flex-direction:column; gap:1.25rem;">
+    <div class="card">
+      <div class="score-ring-box">
+        <div class="score-big">{{ candidate.overall_score }}</div>
+        <div>
+          <div style="font-size:0.8rem; color:var(--muted); text-transform:uppercase; font-weight:700;">Overall Talent Score</div>
+          <div style="font-size:1.2rem; font-weight:700; color:#6ee7b7;">{{ candidate.tier }}</div>
+          <div style="font-size:0.82rem; color:var(--muted);">
+            {{ candidate.word_count }} words &bull; {{ candidate.quantified_metrics_count }} quantified metrics &bull; {{ candidate.action_verbs_count }} action verbs
+          </div>
+        </div>
+      </div>
+
+      <h3 style="font-size:1.05rem; margin-bottom:0.9rem;">Multi-Dimensional Score Breakdown</h3>
+
+      <div class="dim-card">
+        <div class="dim-head"><span>Impact Score (Weight 30%)</span><span>{{ candidate.impact_score }} / 100</span></div>
+        <div class="dim-track"><div class="dim-fill" style="width:{{ candidate.impact_score }}%; background:linear-gradient(90deg, #6366f1, #818cf8);"></div></div>
+      </div>
+
+      <div class="dim-card">
+        <div class="dim-head"><span>Brevity Score (Weight 20%)</span><span>{{ candidate.brevity_score }} / 100</span></div>
+        <div class="dim-track"><div class="dim-fill" style="width:{{ candidate.brevity_score }}%; background:linear-gradient(90deg, #0ea5e9, #38bdf8);"></div></div>
+      </div>
+
+      <div class="dim-card">
+        <div class="dim-head"><span>Style &amp; Structure Score (Weight 25%)</span><span>{{ candidate.style_score }} / 100</span></div>
+        <div class="dim-track"><div class="dim-fill" style="width:{{ candidate.style_score }}%; background:linear-gradient(90deg, #8b5cf6, #c084fc);"></div></div>
+      </div>
+
+      <div class="dim-card">
+        <div class="dim-head"><span>Soft Skills Score (Weight 25%)</span><span>{{ candidate.soft_skills_score }} / 100</span></div>
+        <div class="dim-track"><div class="dim-fill" style="width:{{ candidate.soft_skills_score }}%; background:linear-gradient(90deg, #10b981, #34d399);"></div></div>
+      </div>
+
+      {% if candidate.matched_soft_skills %}
+      <div style="margin-top:1rem;">
+        <div style="font-size:0.82rem; color:var(--muted); margin-bottom:0.4rem;">Detected Soft Skills:</div>
+        <div class="vocab-grid">
+          {% for ss in candidate.matched_soft_skills %}
+          <span class="badge">{{ ss }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:1.05rem; margin-bottom:0.75rem;">Scoring Recommendations</h3>
+      <ul style="padding-left:1.2rem; color:#cbd5e1; font-size:0.9rem; display:flex; flex-direction:column; gap:0.45rem;">
+        {% for rec in candidate.recommendations %}
+        <li>{{ rec }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:1.05rem; margin-bottom:0.75rem;">Extracted Resume Text Preview</h3>
+      <div class="raw-preview">{{ candidate.raw_text_preview }}</div>
+    </div>
+  </div>
+
+  <div style="display:flex; flex-direction:column; gap:1.25rem;">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+        <h3 style="font-size:1.05rem;">24-Skill Vocabulary Match</h3>
+        <span class="badge badge-green">{{ candidate.skill_count }} / 24 ({{ candidate.skill_coverage_pct }}%)</span>
+      </div>
+      <div class="vocab-grid">
+        {% for skill in skills_vocabulary %}
+        <span class="vocab-pill {% if skill in candidate.skills %}matched{% endif %}">
+          {% if skill in candidate.skills %}&#10003; {% endif %}{{ skill }}
+        </span>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:1.05rem; margin-bottom:0.85rem;">Event-Driven Pipeline Trace</h3>
+      {% if candidate.pipeline_events %}
+      <div style="display:flex; flex-direction:column; gap:0.65rem;">
+        {% for ev in candidate.pipeline_events %}
+        <div style="padding:0.65rem 0.8rem; border-radius:10px; background:rgba(15,23,42,0.65); border:1px solid var(--border);">
+          <div style="font-size:0.75rem; font-weight:700; color:#6ee7b7;">{{ ev.stage }}</div>
+          <div style="font-size:0.83rem; color:#cbd5e1;">{{ ev.detail }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:1.05rem; margin-bottom:0.75rem;">DynamoDB &amp; SNS Audit Logs</h3>
+      {% if candidate_logs %}
+        {% for lg in candidate_logs %}
+        <div style="padding:0.6rem 0; border-bottom:1px solid rgba(148,163,184,0.1); font-size:0.82rem;">
+          <div style="font-weight:700; color:#a5b4fc;">{{ lg.event_type }}</div>
+          <div style="color:#cbd5e1;">{{ lg.details }}</div>
+          <div style="color:var(--muted); font-size:0.74rem;">{{ lg.timestamp }} &bull; SNS: {{ lg.sns_message_id or 'N/A' }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="font-size:0.84rem; color:var(--muted);">No audit logs found for this record.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

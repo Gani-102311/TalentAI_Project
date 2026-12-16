@@ -1,0 +1,18 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment and secrets
+.env
+.venv/
+venv/
+env/
+
+# Local runtime database and logs
+talentai_local_db.json
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
